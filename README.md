@@ -26,3 +26,11 @@ Open the interactive API documentation at [http://127.0.0.1:8000/docs](http://12
 - `GET /courses?page=2&page_size=2` returns `web-security` and `backend-fastapi`.
 - `GET /courses?page=3&page_size=2` returns `databases-postgresql` and `api-design`.
 - `GET /courses?page=4&page_size=2` returns an empty list.
+
+## What changed in Lab 5
+
+- CORS allows the exact frontend origin `http://localhost:3000`, so browser Client Components can read API responses. Other origins are not granted permission.
+- Course and enrollment JSON uses camelCase (`isElective`, `courseId`, and `studentName`) while Python model fields remain snake_case.
+- `POST /courses/{course_id}/like` increments and returns the course, or returns `404` for an unknown course.
+- `POST /enrollments` accepts `{"courseId":"web-security","studentName":"Aigerim"}`, validates the name, and returns `201` with an assigned `id`.
+- `GET /enrollments` returns the in-memory enrollment records.
