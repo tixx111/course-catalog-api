@@ -127,3 +127,11 @@ After the experiment `/secret` was removed as instructed. Moving forward:
 
 - **Move into `protected` (closed by default):** `POST /courses/{course_id}/like`, `POST /students`, `GET /students/{student_id}`, `GET /students/{student_id}/enrollments`, `GET /me`, `GET /enrollments`, and `POST /enrollments` (plus admin-only sub-router with `Depends(require_admin)` for admin routes).
 - **Keep outside `protected` (deliberately public):** `GET /`, `GET /courses`, `GET /courses/{course_id}`, `GET /stats/courses`, and `POST /auth/login` (public catalog, health check, and authentication entry point).
+
+### Task 2. Hashes get old: `verify_and_update`
+
+Replaced `password_hash.verify(...)` in `auth.authenticate()` with `password_hash.verify_and_update(...)`, saving `new_hash` only when `user and valid and new_hash`.
+
+- **Parameters before vs after:** replaced Daniyar's hash with weak Argon2id parameters (`$argon2id$v=19$m=1024,t=1,p=1$` — 1 MiB, 1 pass, 1 thread). A failed login (`401`) left it untouched; the first successful login (`200`) transparently upgraded it to the recommended parameters (`$argon2id$v=19$m=65536,t=3,p=4$` — 64 MiB, 3 passes, 4 threads), and a second login did not rewrite the hash again.
+- **Why at login:** hashing is one-way, so login is the only moment the server receives the user's plaintext password and can recompute a stronger hash.
+- **Dormant accounts:** users who do not log in for years keep their outdated hashes in the database; in production this is mitigated by expiring/forcing password resets on dormant accounts or wrapping stored hashes with a stronger server-side keyed layer (e.g., HMAC/AEAD pepper).
