@@ -112,3 +112,18 @@ Deliberately not closed:
 - **Role read from the database on every request (not stored in the JWT):** we pay one extra primary-key `SELECT` on `users` per authenticated request (visible in `try_n_plus_1.py`, where GraphQL queries rose from 3 to 4). In return, role changes and user deletions take effect immediately without waiting 15 minutes for tokens to expire, as proved in Experiment 4. For a low-risk service where admins rarely change, putting the role in a short-lived token (e.g., 5 minutes) can save DB load; for a bank or sensitive system, reading live permissions from the DB (or checking a fast revocation store) is essential.
 - **Closed GraphQL field is nullable and protected on the type, not the root query:** the protection sits on **the field of the type (`Student.email`)**, not on **a root query (`students`)**, because GraphQL graphs allow reaching `Student` through multiple paths (`student(id)`, `enrollments → student`) — closing only one door leaves the others wide open (Experiment 6a). Making the field nullable (`str | None`) ensures that denying a private field sets only `email: null` with an entry in `errors`, instead of bubbling up and nulling the whole `student` object or the entire `data` payload (Experiment 6b).
 - **`proxy.ts` checks only cookie presence while `verifySession()` stands next to the data:** `proxy.ts` is an optimistic gate that redirects anonymous visitors to `/login` before rendering without hitting the API, which improves UX and saves server work. It is not enough for security because any forged cookie named `session` passes it (Experiment 7b); placing `verifySession()` directly in the data access layer ensures every protected page and Server Action cryptographically validates the token and checks the database via `GET /me`.
+
+## Bonus
+
+### Task 1. Closed by default: a router with a dependency
+
+Added a demonstration `protected = APIRouter(dependencies=[Depends(get_current_user)])` with `GET /secret` returning `{"ok": True}`. Without any auth parameter in the handler itself:
+
+- `curl -i localhost:8000/secret` returned `401 Unauthorized` with `www-authenticate: Bearer` and `application/problem+json` (`"detail":"Not authenticated"`).
+- With a valid Bearer token it returned `200 {"ok":true}`.
+- `python scan_routes.py` automatically picked up the new route as `GET /secret  401  200  200` and excluded it from the “open without a token” list.
+
+After the experiment `/secret` was removed as instructed. Moving forward:
+
+- **Move into `protected` (closed by default):** `POST /courses/{course_id}/like`, `POST /students`, `GET /students/{student_id}`, `GET /students/{student_id}/enrollments`, `GET /me`, `GET /enrollments`, and `POST /enrollments` (plus admin-only sub-router with `Depends(require_admin)` for admin routes).
+- **Keep outside `protected` (deliberately public):** `GET /`, `GET /courses`, `GET /courses/{course_id}`, `GET /stats/courses`, and `POST /auth/login` (public catalog, health check, and authentication entry point).
